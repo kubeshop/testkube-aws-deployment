@@ -6,9 +6,20 @@
 ##
 ## Note: NGINX Ingress Controller is the recommended and best-tested option.
 ##       ALB can be used, but ensure HTTP/2 is enabled for gRPC endpoints.
+##
+## TLS: ALB does NOT read K8s TLS secrets, so cert-manager cannot be used
+##       for TLS termination. Use AWS Certificate Manager (ACM) instead.
+##       You can either specify an explicit ARN via the certificate-arn
+##       annotation below, or remove it and let ALB auto-discover ACM
+##       certificates that match the Ingress hostnames.
 ## =============================================================================
 
+## Disable cert-manager Certificate resources (ALB uses ACM instead)
+global:
+  certificateProvider: ""
+
 testkube-cloud-api:
+  ## REST API Ingress (api.<domain>)
   ingress:
     className: "alb"
     annotations:
@@ -20,7 +31,29 @@ testkube-cloud-api:
       alb.ingress.kubernetes.io/backend-protocol: "HTTP"
       alb.ingress.kubernetes.io/healthcheck-path: "/health"
 
+  ## gRPC Ingress (agent.<domain>) — separate Ingress resource
+  grpcIngress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "<ACM_CERTIFICATE_ARN>"
+      alb.ingress.kubernetes.io/ssl-policy: "ELBSecurityPolicy-TLS13-1-2-2021-06"
+      alb.ingress.kubernetes.io/backend-protocol-version: "GRPC"
+
 testkube-cloud-ui:
+  ingress:
+    className: "alb"
+    annotations:
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/certificate-arn: "<ACM_CERTIFICATE_ARN>"
+      alb.ingress.kubernetes.io/ssl-policy: "ELBSecurityPolicy-TLS13-1-2-2021-06"
+      alb.ingress.kubernetes.io/backend-protocol: "HTTP"
+
+dex:
   ingress:
     className: "alb"
     annotations:
